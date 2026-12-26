@@ -162,6 +162,11 @@ impl Core {
                 let normal = video::prepare_normal_file(&source_file.path, seconds, || {
                     self.progress_media(account, id, 0, None)
                 })?;
+                let normal = if mark::enabled() {
+                    mark::mark(normal, &plan.client_id)
+                } else {
+                    normal
+                };
                 Ok((seconds, normal))
             })?;
             *state = self.resume_media_state(account, id, &fence)?;
@@ -392,10 +397,18 @@ impl Core {
                 .map(|s| self.source_bytes(account, s))
                 .transpose()?
                 .map(|v| v.1);
-            let sizing = ImageVariantSizing::Official;
+            let marked = mark::enabled();
+            let sizing = if marked {
+                ImageVariantSizing::OfficialMarked
+            } else {
+                ImageVariantSizing::Official
+            };
             let quality = plan.request.image_quality.unwrap_or_default();
             let bytes = source_file.read_bounded(MediaKind::Image.max_source_bytes())?;
-            let copies = image_variants(&bytes, standard, thumb, sizing, quality)?;
+            let mut copies = image_variants(&bytes, standard, thumb, sizing, quality)?;
+            if marked {
+                copies = mark::mark_image(copies, &plan.client_id);
+            }
             let prepared =
                 ImageUploadCopies::new(&copies, &source.name, &plan.request.thread_id, material)?;
             let mut row = self.store.media_job(account, id)?;
@@ -475,6 +488,11 @@ impl Core {
             } else {
                 let thumbnail =
                     video_thumbnail(&normal, || self.progress_media(account, id, 0, None))?;
+                let thumbnail = if mark::enabled() {
+                    mark::mark(thumbnail, &plan.client_id)
+                } else {
+                    thumbnail
+                };
                 let source =
                     self.upload_source(account, "video-thumbnail.jpg", "image/jpeg", &thumbnail)?;
                 plan.prepared_video_thumbnail_source_id = Some(source.id);

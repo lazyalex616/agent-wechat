@@ -19,6 +19,8 @@ pub(crate) enum ImageVariantSizing {
     DownscaleOnly,
     /// The official clients' sizes, formats and white background; see `media_image_official.rs`.
     Official,
+    /// `Official`, then marked for its send job; see `media_mark.rs`. The caller adds the mark.
+    OfficialMarked,
 }
 
 /// Maximum edge accepted when decoding an outbound image or Favorites note picture.
@@ -71,7 +73,7 @@ pub(crate) fn image_variants(
 ) -> Result<ImageCopies> {
     let standard = standard.map(supplied_jpeg).transpose()?;
     let thumbnail = thumbnail.map(supplied_jpeg).transpose()?;
-    if let ImageVariantSizing::Official = sizing {
+    if let ImageVariantSizing::Official | ImageVariantSizing::OfficialMarked = sizing {
         let with_original = quality == ImageSendQuality::Original;
         return official::official_image_copies(bytes, standard, thumbnail, with_original);
     }
@@ -239,9 +241,9 @@ pub(crate) fn fit_jpeg(
 ) -> Result<Vec<u8>> {
     let input_edge = match sizing {
         ImageVariantSizing::Legacy => u32::MAX,
-        ImageVariantSizing::DownscaleOnly | ImageVariantSizing::Official => {
-            image.width().max(image.height())
-        }
+        ImageVariantSizing::DownscaleOnly
+        | ImageVariantSizing::Official
+        | ImageVariantSizing::OfficialMarked => image.width().max(image.height()),
     };
     for edge in [max_edge, max_edge / 2, max_edge / 4, max_edge / 8] {
         let edge = edge.max(1).min(input_edge);

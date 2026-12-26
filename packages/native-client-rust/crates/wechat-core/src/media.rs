@@ -50,6 +50,8 @@ pub(crate) use images::{fit_jpeg, image_variants, ImageVariantSizing};
 use renewal::TransferAdmission;
 #[path = "media_identity.rs"]
 mod identity;
+#[path = "media_mark.rs"]
+mod mark;
 #[path = "media_listing.rs"]
 mod listing;
 #[path = "media_plan_compaction.rs"]
