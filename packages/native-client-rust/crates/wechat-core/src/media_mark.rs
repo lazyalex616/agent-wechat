@@ -5,7 +5,6 @@
 //! PNG and an ignored box onto each MP4. Pixels, frames and sound stay the same. The mark
 //! depends only on the send job, so making the copies again gives the same bytes.
 use super::images::ImageCopies;
-use sha2::{Digest, Sha256};
 
 /// Whether new sends are marked. Jobs already prepared keep the choice made for them.
 pub(super) fn enabled() -> bool {
@@ -14,13 +13,13 @@ pub(super) fn enabled() -> bool {
 
 /// `bytes` with the mark of the send `job`. A format this can't extend is returned unchanged.
 pub(super) fn mark(bytes: Vec<u8>, job: &str) -> Vec<u8> {
-    let tag = hex::encode(&Sha256::digest(format!("media-mark:{job}"))[..8]);
+    let tag = &super::digest(format!("media-mark:{job}").as_bytes())[..16];
     let place = if bytes.starts_with(b"\xff\xd8") {
-        jpeg_place(&bytes).map(|at| (at, jpeg_comment(&tag)))
+        jpeg_place(&bytes).map(|at| (at, jpeg_comment(tag)))
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        png_place(&bytes).map(|at| (at, png_comment(&tag)))
+        png_place(&bytes).map(|at| (at, png_comment(tag)))
     } else if bytes.get(4..8) == Some(b"ftyp") && whole_boxes(&bytes) {
-        Some((bytes.len(), free_box(&tag)))
+        Some((bytes.len(), free_box(tag)))
     } else {
         None
     };
@@ -111,7 +110,9 @@ mod tests {
     fn encoded(format: ImageFormat) -> Vec<u8> {
         let image = RgbImage::from_fn(40, 30, |x, y| image::Rgb([x as u8 * 5, y as u8 * 7, 90]));
         let mut out = Cursor::new(vec![]);
-        DynamicImage::ImageRgb8(image).write_to(&mut out, format).unwrap();
+        DynamicImage::ImageRgb8(image)
+            .write_to(&mut out, format)
+            .unwrap();
         out.into_inner()
     }
 
@@ -140,7 +141,13 @@ mod tests {
         // The last box is open-ended, or the file is cut short.
         let open = b"\0\0\0\x10ftypisom\0\0\0\0\0\0\0\0mdatabcd".to_vec();
         let cut = mp4[..mp4.len() - 1].to_vec();
-        for other in [open, cut, b"GIF89a".to_vec(), b"\xff\xd8".to_vec(), b"\x89PNG\r\n\x1a\n".to_vec()] {
+        for other in [
+            open,
+            cut,
+            b"GIF89a".to_vec(),
+            b"\xff\xd8".to_vec(),
+            b"\x89PNG\r\n\x1a\n".to_vec(),
+        ] {
             assert_eq!(mark(other.clone(), "one"), other);
         }
     }
