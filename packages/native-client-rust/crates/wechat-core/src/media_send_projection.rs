@@ -355,13 +355,17 @@ impl Core {
                 .transpose()?;
             // Regenerate the exact bytes recorded by the uploaded image, including older jobs.
             let bytes = source_file.read_bounded(MediaKind::Image.max_source_bytes())?;
-            Some(image_variants(
+            let copies = image_variants(
                 &bytes,
                 standard,
                 thumbnail,
                 plan.image_variant_sizing,
                 plan.request.image_quality.unwrap_or_default(),
-            )?)
+            )?;
+            Some(match plan.image_variant_sizing {
+                ImageVariantSizing::OfficialMarked => mark::mark_image(copies, &plan.client_id),
+                _ => copies,
+            })
         } else {
             None
         })

@@ -52,6 +52,8 @@ use renewal::TransferAdmission;
 mod identity;
 #[path = "media_listing.rs"]
 mod listing;
+#[path = "media_mark.rs"]
+mod mark;
 #[path = "media_plan_compaction.rs"]
 mod plan_compaction;
 pub(crate) use plan_compaction::plan_bytes;
